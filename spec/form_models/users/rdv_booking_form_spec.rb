@@ -4,9 +4,12 @@ RSpec.describe Users::RdvBookingForm do
   let!(:user_for_rdv) { create(:user) }
   let!(:motif) { create(:motif, organisation: organisation, default_duration_in_min: 30) }
   let!(:lieu) { create(:lieu, organisation: organisation) }
-  let!(:creneau) { build(:creneau, :respects_booking_delays, motif: motif, starts_at: Time.zone.parse("2020-10-20 09h30")) }
-  let!(:plage_ouverture) { create(:plage_ouverture, motifs: [motif], lieu: lieu, organisation: organisation) }
+  let!(:agent) { create(:agent, organisations: [organisation]) }
+  let!(:plage_ouverture) { create(:plage_ouverture, motifs: [motif], lieu:, organisation:, agent:) }
+  let(:creneau) { build(:creneau, :respects_booking_delays, motif: motif, starts_at: Time.zone.parse("2020-10-20 09h30"), agent:, lieu_id: lieu.id) }
   let(:domain) { Domain::RDV_SERVICE_PUBLIC }
+
+  before { allow(rdv_builder).to receive(:creneau).and_return(creneau) }
 
   describe "#save" do
     context "when everything is ok" do
@@ -301,6 +304,30 @@ RSpec.describe Users::RdvBookingForm do
           form = described_class.new(user:, rdv_builder:, user_attributes:, domain:)
           form.save
           expect(form.errors.full_messages).to include("Le numéro de téléphone est invalide. S'il s'agit d'un numéro étranger, saisissez l'indicatif du pays (ex : +32 pour la Belgique).")
+        end
+      end
+
+      context "pour un RDV collectif" do
+        let!(:motif) { create(:motif, :collectif, organisation:) }
+        let!(:rdv_collectif) { create(:rdv, :without_users, motif:, agents: [agent], organisation:) }
+        let(:rdv_builder) { Users::RdvBuilder.new(user, { rdv_collectif_id: rdv_collectif.id }) }
+
+        it "new_participation est persisté et rechargeable après save, même quand il est memoïsé avant (comme l'appel à authorize dans le contrôleur)" do
+          form = described_class.new(user:, rdv_builder:, domain:)
+          participation = form.new_participation # memoize before save, like authorize() in the controller
+
+          expect(form.save).to be true
+          expect(participation).to be_persisted
+          expect { participation.reload }.not_to raise_error
+        end
+
+        it "new_participation est persisté si on ne le memoïse PAS avant save" do
+          form = described_class.new(user:, rdv_builder:, domain:)
+          # pas d'appel à new_participation avant save
+
+          expect(form.save).to be true
+          expect(form.new_participation).to be_persisted
+          expect { form.new_participation.reload }.not_to raise_error
         end
       end
 
