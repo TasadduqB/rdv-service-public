@@ -21,7 +21,7 @@ class Users::RdvWizardStepsController < UserAuthController
     @rdv = @rdv_builder.rdv
     return if prevent_if_proconnect_restriction_not_respected
 
-    @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain)
+    @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain, booking_for_proche: params[:booking_for_proche] == "1")
     authorize(@rdv, policy_class: User::RdvPolicy)
   end
 
@@ -31,7 +31,7 @@ class Users::RdvWizardStepsController < UserAuthController
 
     @rdv_wizard = @rdv_builder
     @rdv = @rdv_builder.rdv
-    @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain, user_attributes: user_params[:user].to_h.symbolize_keys)
+    @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain, user_attributes: user_params[:user].to_h.symbolize_keys, **proche_params)
 
     if @rdv_booking_form.collectif?
       authorize(@rdv_booking_form.new_participation, policy_class: User::ParticipationPolicy)
@@ -97,7 +97,16 @@ class Users::RdvWizardStepsController < UserAuthController
                     :ants_pre_demande_number,
                     :ignore_benign_errors,
                     { user_profiles_attributes: %i[logement id organisation_id] },
+                    { relatives_attributes: %i[id first_name last_name birth_date ants_pre_demande_number] },
                   ])
+  end
+
+  def proche_params
+    {
+      booking_for_proche: params.dig(:user, :booking_for_proche) == "1",
+      selected_proche: params.dig(:user, :selected_proche),
+      ants_selected_relative_ids: params.dig(:user, :ants_selected_relative_ids) || [],
+    }
   end
 
   def redirect_to_prendre_rdv_path_if_creneau_unavailable
