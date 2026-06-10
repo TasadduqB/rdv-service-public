@@ -33,6 +33,11 @@ class Users::RdvWizardStepsController < UserAuthController
     @rdv = @rdv_builder.rdv
     @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain, user_attributes: user_params[:user].to_h.symbolize_keys, **proche_params)
 
+    if toggling_proches_without_js?
+      skip_authorization
+      return render(:new)
+    end
+
     if @rdv_booking_form.collectif?
       authorize(@rdv_booking_form.new_participation, policy_class: User::ParticipationPolicy)
     else
@@ -114,6 +119,21 @@ class Users::RdvWizardStepsController < UserAuthController
       flash[:error] = "Ce créneau n'est plus disponible. Veuillez en sélectionner un autre."
       skip_authorization
       redirect_to prendre_rdv_path(@rdv_builder.to_query_for_search_redirection)
+      true
+    end
+  end
+
+  def toggling_proches_without_js?
+    # la versions sans JS affiche deux boutons submit supplémentaires avec des name différents
+    # lorsque l'usager clique dessus, on toggle le form et on re-render le #new
+    # cela permet de conserver ce qu'il avait déjà renseigné dans les champs du formulaire
+    if params[:enable_proche_section].present? || params[:disable_proche_section].present?
+      @rdv_booking_form.booking_for_proche =
+        if params[:enable_proche_section].present?
+          true
+        elsif params[:disable_proche_section].present?
+          false
+        end
       true
     end
   end
