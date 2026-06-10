@@ -19,7 +19,7 @@ class Service < ApplicationRecord
   has_many :territories, through: :territory_services
 
   # Validations
-  validates :name, :short_name, presence: true, uniqueness: { case_sensitive: false }
+  validates :name, presence: true, uniqueness: { case_sensitive: false }
   validates :name, length: { in: 2..60 }
   validates :short_name, length: { in: 2..40 }
 
