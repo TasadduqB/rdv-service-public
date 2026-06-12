@@ -15,6 +15,8 @@ class Users::RdvWizardStepsController < UserAuthController
 
   def new
     @rdv_builder = Users::RdvBuilder.new(current_user, query_params)
+    return if redirect_to_prendre_rdv_path_if_creneau_unavailable
+
     @rdv_wizard = @rdv_builder # pour les vues qui utilisent encore ce nom de variable
     @rdv = @rdv_builder.rdv
     return if prevent_if_proconnect_restriction_not_respected
@@ -30,8 +32,9 @@ class Users::RdvWizardStepsController < UserAuthController
   end
 
   def create
-    skip_authorization
     @rdv_builder = Users::RdvBuilder.new(current_user, rdv_params)
+    return if redirect_to_prendre_rdv_path_if_creneau_unavailable
+
     @rdv_wizard = @rdv_builder
     @rdv = @rdv_builder.rdv
     if step1?
@@ -140,5 +143,14 @@ class Users::RdvWizardStepsController < UserAuthController
                     :ignore_benign_errors,
                     { user_profiles_attributes: %i[logement id organisation_id] },
                   ])
+  end
+
+  def redirect_to_prendre_rdv_path_if_creneau_unavailable
+    if !@rdv_builder.creneau || !@rdv_builder.rdv.remaining_seats?
+      flash[:error] = "Ce créneau n'est plus disponible. Veuillez en sélectionner un autre."
+      skip_authorization
+      redirect_to prendre_rdv_path(@rdv_builder.to_query_for_search_redirection)
+      true
+    end
   end
 end
