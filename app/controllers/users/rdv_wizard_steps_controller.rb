@@ -34,7 +34,15 @@ class Users::RdvWizardStepsController < UserAuthController
     @rdv_booking_form = Users::RdvBookingForm.new(user: current_user, rdv_builder: @rdv_builder, domain: current_domain, user_attributes: user_params[:user].to_h.symbolize_keys)
 
     # TODO : authorize
-    # TODO : create RDV
+
+    if @rdv_booking_form.save
+      flash[:success] = (@rdv_booking_form.collectif? ? "Participation confirmée" : t("users.rdvs.create.rdv_confirmed"))
+      set_user_name_initials_verified
+      redirect_to users_rdv_path(@rdv_booking_form.rdv, invitation_token: @rdv_booking_form.invitation_token)
+    else
+      flash[:error] = "Une erreur a empêché la confirmation de votre RDV"
+      render :new
+    end
   end
 
   private
