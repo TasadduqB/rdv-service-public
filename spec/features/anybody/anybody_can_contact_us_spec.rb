@@ -56,4 +56,16 @@ RSpec.describe "Tout le monde peut nous contacter" do
       expect(CreateZammadTicketJob).to have_been_enqueued
     end
   end
+
+  context "quand un robot essaye d'injecter des paramètres invalides" do
+    it "ignore une valeur invalide pour `role`" do
+      visit "/aide/demande_support/new?role=#{ERB::Util.url_encode('usager; DELETE * FROM users;')}"
+      expect(page).to have_content("Formulaire de contact")
+    end
+
+    it "ignore une valeur invalide pour `aiguillage_usager_form[raison]`" do
+      visit "/aide/aiguillage_usager?aiguillage_usager_form[raison]=#{ERB::Util.url_encode('usager; DELETE * FROM users;')}"
+      expect(page).to have_content("Veuillez sélectionner la raison qui correspond le mieux à votre situation")
+    end
+  end
 end
